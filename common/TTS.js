@@ -1,27 +1,27 @@
-
 const xmlbuilder = require('xmlbuilder');
-// request-promise has a dependency on request
-const rp = require('request-promise');
 const {getSpeechEnvVars} = require('./checkEnvVars');
+const {requestBinary, requestJson, createClientError, ensureTextLength} = require('./http');
 
-
-function makebaseobject(options, header) {
-  const {subscriptionKey, serviceRegion} = getSpeechEnvVars();
-  const baseURL = `https://${serviceRegion}.tts.speech.microsoft.com/`;
-
+function speechHeaders(extra = {}) {
+  const {subscriptionKey} = getSpeechEnvVars();
   return {
-    baseUrl: baseURL,
-    ...options,
-    headers: {
-      'Ocp-Apim-Subscription-Key': subscriptionKey,
-      'User-Agent': 'YOUR_RESOURCE_NAME',
-      ...header,
-    }
+    'Ocp-Apim-Subscription-Key': subscriptionKey,
+    'User-Agent': 'language-pronunciation-server',
+    ...extra
   };
 }
 
-function tts(text, lang, voice) {
-  // Create the SSML request.
+function speechBaseUrl() {
+  const {serviceRegion} = getSpeechEnvVars();
+  return `https://${serviceRegion}.tts.speech.microsoft.com/`;
+}
+
+async function tts(text, lang, voice) {
+  if (!text || !lang || !voice) {
+    throw createClientError('Missing required TTS parameters: text, lang, voice');
+  }
+  ensureTextLength(text);
+
   const xml_body = xmlbuilder.create('speak')
     .att('version', '1.0')
     .att('xml:lang', lang)
@@ -30,29 +30,26 @@ function tts(text, lang, voice) {
     .att('name', voice)
     .txt(text)
     .end();
-  // Convert the XML into a string to send in the TTS request.
   const body = xml_body.toString();
 
-
-  return rp(makebaseobject({
+  return requestBinary(`${speechBaseUrl()}cognitiveservices/v1`, {
     method: 'POST',
-    url: 'cognitiveservices/v1',
+    headers: speechHeaders({
+      'cache-control': 'no-cache',
+      'X-Microsoft-OutputFormat': 'riff-24khz-16bit-mono-pcm',
+      'Content-Type': 'application/ssml+xml'
+    }),
     body
-  }, {
-    'cache-control': 'no-cache',
-    'X-Microsoft-OutputFormat': 'riff-24khz-16bit-mono-pcm',
-    'Content-Type': 'application/ssml+xml'
-  }));
+  });
 }
 
-function ttsVoices() {
-  return rp(makebaseobject({
+async function ttsVoices() {
+  return requestJson(`${speechBaseUrl()}cognitiveservices/voices/list`, {
     method: 'GET',
-    url: '/cognitiveservices/voices/list',
-    json: true,
-  }, {
-    'Content-Type': 'application/json',
-  }));
+    headers: speechHeaders({
+      'Content-Type': 'application/json'
+    })
+  });
 }
 
 exports.ttsVoices = ttsVoices;

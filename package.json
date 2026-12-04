@@ -1,16 +1,22 @@
 {
   "name": "language-pronunciation-server",
   "version": "0.0.0",
-  "scripts": {
-    "start": "func start"
-  },
   "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "func start",
+    "build": "npm run smoke",
+    "lint": "eslint common test scripts languageSuportData languagesSupported status token translate translaterate tts ttsVoices --ext .js",
+    "test": "node --test test/**/*.test.js",
+    "smoke": "node scripts/smoke.js"
+  },
   "dependencies": {
-    "lodash": "^4.17.20",
-    "request": "^2.88.2",
-    "request-promise": "^4.2.5",
-    "uuidv4": "^6.0.7",
+    "uuid": "^11.1.0",
     "xmlbuilder": "^15.1.1"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "eslint": "^8.57.1"
+  }
 }

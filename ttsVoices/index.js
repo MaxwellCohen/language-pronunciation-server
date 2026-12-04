@@ -1,19 +1,7 @@
-const {
-  ttsVoices
-} = require('../common/TTS');
+const {ttsVoices} = require('../common/TTS');
+const {jsonResponse, withHttpApi} = require('../common/http');
 
-module.exports = async function (context) {
-  try {
-    const data = await ttsVoices();
-    context.res = {
-      body: data
-    };
-  } catch (err) {
-    context.log(err);
-    context.res = {
-      status: 400,
-      body: {}
-    };
-  }
-
-};
+module.exports = withHttpApi(async function (context, req) {
+  const data = await ttsVoices();
+  context.res = jsonResponse(data, 200, req);
+});

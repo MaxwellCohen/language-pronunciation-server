@@ -1,123 +1,99 @@
-const {
-  v4: uuidv4
-} = require('uuid');
-const rp = require('request-promise');
-const get = require('lodash/get');
+const {v4: uuidv4} = require('uuid');
 const {getTranslateEnvVars} = require('./checkEnvVars');
+const {requestJson, createClientError, ensureTextLength} = require('./http');
 
+function pathAt(value, path, fallback = null) {
+  return path.split('.').reduce((current, key) => {
+    if (current == null) {
+      return fallback;
+    }
+    const next = current[key];
+    return next === undefined ? fallback : next;
+  }, value);
+}
 
+function translatorHeaders(subscriptionKey) {
+  return {
+    'Ocp-Apim-Subscription-Key': subscriptionKey,
+    'Content-type': 'application/json',
+    'X-ClientTraceId': uuidv4()
+  };
+}
 
-function translaterate({
-  text,
-  language,
-  fromScript,
-  toScript
-}) {
-  const {
-    endpoint,
-    subscriptionKey
-  } = getTranslateEnvVars();
+function buildUrl(endpoint, path, query) {
+  const base = endpoint.endsWith('/') ? endpoint : `${endpoint}/`;
+  const url = new URL(path, base);
+  Object.entries(query).forEach(([key, value]) => {
+    if (Array.isArray(value)) {
+      value.forEach((item) => url.searchParams.append(key, item));
+    } else if (value !== undefined && value !== null) {
+      url.searchParams.set(key, value);
+    }
+  });
+  return url.toString();
+}
+
+async function translaterate({text, language, fromScript, toScript}) {
   if (!text || !language || !fromScript || !toScript) {
-    return Promise.reject();
+    throw createClientError('Missing required query params: text, language, fromScript, toScript');
   }
+  ensureTextLength(text);
+  const {endpoint, subscriptionKey} = getTranslateEnvVars();
 
-  let options = {
+  const data = await requestJson(buildUrl(endpoint, 'transliterate', {
+    'api-version': '3.0',
+    language,
+    fromScript,
+    toScript
+  }), {
     method: 'POST',
-    baseUrl: endpoint,
-    url: 'transliterate',
-    qs: {
-      'api-version': '3.0',
-      language,
-      fromScript,
-      toScript
-    },
-    headers: {
-      'Ocp-Apim-Subscription-Key': subscriptionKey,
-      'Content-type': 'application/json',
-      'X-ClientTraceId': uuidv4().toString()
-    },
-    body: [{
-      text
-    }],
-    json: true,
-  };
+    headers: translatorHeaders(subscriptionKey),
+    body: JSON.stringify([{text}])
+  });
 
-  return rp(options).then(b => ({
-    transliteration: b && b[0] && b[0].text
-  }));
+  return {
+    transliteration: pathAt(data, '0.text')
+  };
 }
 
-function translate({
-  text,
-  from,
-  to
-}) {
-
-  const {
-    endpoint,
-    subscriptionKey
-  } = getTranslateEnvVars();
+async function translate({text, from, to}) {
   if (!text || !from || !to) {
-    return Promise.reject();
+    throw createClientError('Missing required query params: text, from, to');
   }
+  ensureTextLength(text);
+  const {endpoint, subscriptionKey} = getTranslateEnvVars();
 
-  let options = {
+  const data = await requestJson(buildUrl(endpoint, 'translate', {
+    'api-version': '3.0',
+    from,
+    to: [from, to],
+    toScript: ['Latn', 'Latn']
+  }), {
     method: 'POST',
-    baseUrl: endpoint,
-    url: 'translate',
-    qs: {
-      'api-version': '3.0',
-      'from': from,
-      'to': [from, to],
-      'toScript': ['Latn', 'Latn']
-    },
-    headers: {
-      'Ocp-Apim-Subscription-Key': subscriptionKey,
-      'Content-type': 'application/json',
-      'X-ClientTraceId': uuidv4().toString()
-    },
-    body: [{
-      'text': text
-    }],
-    json: true,
-  };
+    headers: translatorHeaders(subscriptionKey),
+    body: JSON.stringify([{text}])
+  });
 
-  return rp(options).then((data) => ({
-    text: get(data, '[0]translations[0].text', null),
-    textTransliteration: get(data, '[0]translations[0].transliteration.text', null),
-    translation: get(data, '[0]translations[1].text', null),
-    translationTransliteration: get(data, '[0]translations[1].transliteration.text', null),
-  }), () => ({
-    text: null,
-    textTransliteration: null,
-    translation: null,
-    translationTransliteration: null,
-  }));
+  return {
+    text: pathAt(data, '0.translations.0.text'),
+    textTransliteration: pathAt(data, '0.translations.0.transliteration.text'),
+    translation: pathAt(data, '0.translations.1.text'),
+    translationTransliteration: pathAt(data, '0.translations.1.transliteration.text')
+  };
 }
 
-function getLanguageSupport() {
-  const {
-    endpoint,
-    subscriptionKey
-  } = getTranslateEnvVars();
-  let options = {
+async function getLanguageSupport() {
+  const {endpoint, subscriptionKey} = getTranslateEnvVars();
+  return requestJson(buildUrl(endpoint, 'languages', {
+    'api-version': '3.0'
+  }), {
     method: 'GET',
-    baseUrl: endpoint,
-    url: 'languages',
-    qs: {
-      'api-version': '3.0',
-    },
-    headers: {
-      'Ocp-Apim-Subscription-Key': subscriptionKey,
-      'Content-type': 'application/json',
-      'X-ClientTraceId': uuidv4().toString()
-    },
-    json: true,
-  };
-  return rp(options);
+    headers: translatorHeaders(subscriptionKey)
+  });
 }
 
 exports.getTranslateEnvVars = getTranslateEnvVars;
 exports.translate = translate;
 exports.getLanguageSupport = getLanguageSupport;
 exports.translaterate = translaterate;
+exports.pathAt = pathAt;

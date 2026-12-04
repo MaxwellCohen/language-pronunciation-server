@@ -1,21 +1,8 @@
-const {
-  translate
-} = require('../common/translate');
+const {translate} = require('../common/translate');
+const {jsonResponse, getRequestParams, withHttpApi} = require('../common/http');
 
-// query params text, from, to
-// http://localhost:3000/api/translate?text=你好&from=Zh&to=en
-module.exports = async function (context, req) {
-  try {
-    const data = await translate(req.query);
-    context.res = {
-      body: data
-    };
-
-  } catch (e) {
-    context.log(e);
-    context.res = {
-      status: 400,
-      body: {}
-    };
-  }
-};
+// params: text, from, to (query string or JSON body)
+module.exports = withHttpApi(async function (context, req) {
+  const data = await translate(getRequestParams(req));
+  context.res = jsonResponse(data, 200, req);
+});

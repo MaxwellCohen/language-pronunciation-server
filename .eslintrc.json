@@ -1,12 +1,11 @@
 {
   "env": {
-    "es6": true,
+    "es2021": true,
     "node": true
   },
   "extends": "eslint:recommended",
   "parserOptions": {
-    "ecmaVersion": 2018,
-    "sourceType": "module"
+    "ecmaVersion": 2021
   },
   "rules": {
     "indent": [
@@ -24,6 +23,12 @@
     "semi": [
       "error",
       "always"
+    ],
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_"
+      }
     ]
   }
 }

@@ -1,19 +1,15 @@
-const rp = require('request-promise');
 const {getSpeechEnvVars} = require('./checkEnvVars');
+const {requestText} = require('./http');
 
-function token() {
+async function token() {
   const {subscriptionKey, serviceRegion} = getSpeechEnvVars();
-  let options = {
+  return requestText(`https://${serviceRegion}.api.cognitive.microsoft.com/sts/v1.0/issueToken`, {
     method: 'POST',
-    baseUrl: `https://${ serviceRegion }.api.cognitive.microsoft.com/`,
-    url: 'sts/v1.0/issueToken',
     headers: {
       'Ocp-Apim-Subscription-Key': subscriptionKey,
       'Content-type': 'application/json'
     }
-  };
-  return rp(options);
+  });
 }
-
 
 exports.token = token;

@@ -1,34 +1,21 @@
+const {tts} = require('../common/TTS');
 const {
-  tts
-} = require('../common/TTS');
+  textResponse,
+  createClientError,
+  getRequestParams,
+  withHttpApi
+} = require('../common/http');
 
-module.exports = async function (context, req) {
-  try {
+module.exports = withHttpApi(async function (context, req) {
+  const params = getRequestParams(req);
+  const text = params.text;
+  const lang = params.lang;
+  const voice = params.voice;
 
-    const TTSRequest = tts(req.query.text, req.query.lang, req.query.voice);
-    var buffer = [];
-    TTSRequest.on('data', (chunk) => {
-      buffer.push(chunk);
-    });
-
-    TTSRequest.on('end', () => {
-      buffer = Buffer.concat(buffer);
-      const bufferString = buffer.toString('base64');
-      
-      const audio = `data:audio/wav;base64,${bufferString}`;
-      context.res = {
-        body: audio
-      };
-      context.done();
-    });
-    await TTSRequest;
-
-
-
-  } catch (e) {
-    context.res = {
-      
-      body: e
-    };
+  if (!text || !lang || !voice) {
+    throw createClientError('Missing required query params: text, lang, voice');
   }
-};
+
+  const buffer = await tts(text, lang, voice);
+  context.res = textResponse(`data:audio/wav;base64,${buffer.toString('base64')}`, 200, req);
+});

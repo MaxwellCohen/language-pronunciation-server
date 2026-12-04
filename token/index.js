@@ -1,19 +1,7 @@
-const {
-  token
-} = require('../common/token');
+const {token} = require('../common/token');
+const {jsonResponse, withHttpApi} = require('../common/http');
 
-module.exports = async function (context) {
-
-  try {
-    const d = await token();
-    context.res = {
-      body: {token:d}
-    };
-  } catch (e) {
-    context.log(e);
-    context.res = {
-      status: 400,
-      body: {token:null}
-    };
-  }
-};
+module.exports = withHttpApi(async function (context, req) {
+  const d = await token();
+  context.res = jsonResponse({token: d}, 200, req);
+});
