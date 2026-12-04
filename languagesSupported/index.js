@@ -1,16 +1,12 @@
 const {getLanguageSupport} = require('../common/translate');
+const {jsonResponse, errorResponse} = require('../common/http');
 
 module.exports = async function (context) {
   try {
     const data = await getLanguageSupport();
-    context.res = {
-      body: data
-    };
-  } catch(err) {
+    context.res = jsonResponse(data);
+  } catch (err) {
     context.log(err);
-    context.res = {
-      status: 400,
-      body: {}
-    };
+    context.res = errorResponse(err);
   }
 };

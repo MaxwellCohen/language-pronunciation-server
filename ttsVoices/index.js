@@ -1,19 +1,12 @@
-const {
-  ttsVoices
-} = require('../common/TTS');
+const {ttsVoices} = require('../common/TTS');
+const {jsonResponse, errorResponse} = require('../common/http');
 
 module.exports = async function (context) {
   try {
     const data = await ttsVoices();
-    context.res = {
-      body: data
-    };
+    context.res = jsonResponse(data);
   } catch (err) {
     context.log(err);
-    context.res = {
-      status: 400,
-      body: {}
-    };
+    context.res = errorResponse(err);
   }
-
 };
