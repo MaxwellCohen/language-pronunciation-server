@@ -8,7 +8,7 @@
   "scripts": {
     "start": "func start",
     "build": "npm run smoke",
-    "lint": "eslint common test scripts languageSuportData languagesSupported token translate translaterate tts ttsVoices --ext .js",
+    "lint": "eslint common test scripts languageSuportData languagesSupported status token translate translaterate tts ttsVoices --ext .js",
     "test": "node --test test/**/*.test.js",
     "smoke": "node scripts/smoke.js"
   },

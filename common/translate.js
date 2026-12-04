@@ -1,6 +1,6 @@
 const {v4: uuidv4} = require('uuid');
 const {getTranslateEnvVars} = require('./checkEnvVars');
-const {requestJson, createClientError} = require('./http');
+const {requestJson, createClientError, ensureTextLength} = require('./http');
 
 function pathAt(value, path, fallback = null) {
   return path.split('.').reduce((current, key) => {
@@ -37,6 +37,7 @@ async function translaterate({text, language, fromScript, toScript}) {
   if (!text || !language || !fromScript || !toScript) {
     throw createClientError('Missing required query params: text, language, fromScript, toScript');
   }
+  ensureTextLength(text);
   const {endpoint, subscriptionKey} = getTranslateEnvVars();
 
   const data = await requestJson(buildUrl(endpoint, 'transliterate', {
@@ -59,6 +60,7 @@ async function translate({text, from, to}) {
   if (!text || !from || !to) {
     throw createClientError('Missing required query params: text, from, to');
   }
+  ensureTextLength(text);
   const {endpoint, subscriptionKey} = getTranslateEnvVars();
 
   const data = await requestJson(buildUrl(endpoint, 'translate', {

@@ -34,8 +34,20 @@ describe('translate validation and shaping', () => {
       (err) => {
         assert.match(err.message, /Missing required query params/);
         assert.equal(err.statusCode, 400);
+        assert.equal(err.expose, true);
         return true;
       }
+    );
+  });
+
+  it('rejects oversized translate text before calling Azure', async () => {
+    process.env.MAX_TEXT_LENGTH = '4';
+    delete require.cache[require.resolve('../common/translate')];
+    delete require.cache[require.resolve('../common/http')];
+    const {translate} = require('../common/translate');
+    await assert.rejects(
+      () => translate({text: 'hello', from: 'en', to: 'fr'}),
+      /maximum length of 4/
     );
   });
 

@@ -1,6 +1,6 @@
 const xmlbuilder = require('xmlbuilder');
 const {getSpeechEnvVars} = require('./checkEnvVars');
-const {requestBinary, requestJson, createClientError} = require('./http');
+const {requestBinary, requestJson, createClientError, ensureTextLength} = require('./http');
 
 function speechHeaders(extra = {}) {
   const {subscriptionKey} = getSpeechEnvVars();
@@ -20,6 +20,7 @@ async function tts(text, lang, voice) {
   if (!text || !lang || !voice) {
     throw createClientError('Missing required TTS parameters: text, lang, voice');
   }
+  ensureTextLength(text);
 
   const xml_body = xmlbuilder.create('speak')
     .att('version', '1.0')

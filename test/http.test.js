@@ -5,15 +5,20 @@ const {
   jsonResponse,
   errorResponse,
   createClientError,
-  publicErrorMessage
+  publicErrorMessage,
+  getRequestParams,
+  ensureTextLength,
+  withHttpApi
 } = require('../common/http');
 const {pathAt} = require('../common/translate');
 
 describe('http helpers', () => {
   const previousAllowedOrigins = process.env.ALLOWED_ORIGINS;
+  const previousMaxTextLength = process.env.MAX_TEXT_LENGTH;
 
   beforeEach(() => {
     delete process.env.ALLOWED_ORIGINS;
+    delete process.env.MAX_TEXT_LENGTH;
   });
 
   afterEach(() => {
@@ -21,6 +26,11 @@ describe('http helpers', () => {
       delete process.env.ALLOWED_ORIGINS;
     } else {
       process.env.ALLOWED_ORIGINS = previousAllowedOrigins;
+    }
+    if (previousMaxTextLength === undefined) {
+      delete process.env.MAX_TEXT_LENGTH;
+    } else {
+      process.env.MAX_TEXT_LENGTH = previousMaxTextLength;
     }
   });
 
@@ -71,6 +81,37 @@ describe('http helpers', () => {
     const res = errorResponse(new Error('socket hang up'), {headers: {}});
     assert.equal(res.status, 502);
     assert.deepEqual(res.body, {error: 'Upstream request failed'});
+  });
+
+  it('merges query params with JSON body fields', () => {
+    assert.deepEqual(getRequestParams({
+      query: {from: 'en', text: 'query'},
+      body: {text: 'body', to: 'fr'}
+    }), {
+      from: 'en',
+      text: 'body',
+      to: 'fr'
+    });
+  });
+
+  it('rejects oversized text payloads', () => {
+    process.env.MAX_TEXT_LENGTH = '5';
+    assert.throws(() => ensureTextLength('123456'), /maximum length of 5/);
+    assert.equal(ensureTextLength('12345'), '12345');
+  });
+
+  it('handles CORS preflight through withHttpApi', async () => {
+    process.env.ALLOWED_ORIGINS = 'http://localhost:3000';
+    const handler = withHttpApi(async () => {
+      throw new Error('should not run');
+    });
+    const context = {log() {}};
+    await handler(context, {
+      method: 'OPTIONS',
+      headers: {origin: 'http://localhost:3000'}
+    });
+    assert.equal(context.res.status, 204);
+    assert.equal(context.res.headers['Access-Control-Allow-Origin'], 'http://localhost:3000');
   });
 });
 

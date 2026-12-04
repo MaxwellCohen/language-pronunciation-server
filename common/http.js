@@ -123,6 +123,46 @@ function errorResponse(err, req, fallbackStatus = 502) {
   return jsonResponse({error: publicErrorMessage(err, status)}, status, req);
 }
 
+function getRequestParams(req) {
+  const query = (req && req.query) || {};
+  const body = req && req.body;
+  const bodyObject = body && typeof body === 'object' && !Array.isArray(body) ? body : {};
+  return {...query, ...bodyObject};
+}
+
+function maxTextLength() {
+  const configured = Number(process.env.MAX_TEXT_LENGTH);
+  return Number.isFinite(configured) && configured > 0 ? configured : 1000;
+}
+
+function ensureTextLength(text) {
+  const max = maxTextLength();
+  if (typeof text === 'string' && text.length > max) {
+    throw createClientError(`Text exceeds maximum length of ${max} characters`);
+  }
+  return text;
+}
+
+function withHttpApi(handler) {
+  return async function wrappedHandler(context, req) {
+    const request = req || context.req;
+    if (request && String(request.method || '').toUpperCase() === 'OPTIONS') {
+      context.res = {
+        status: 204,
+        headers: corsHeaders(request)
+      };
+      return;
+    }
+
+    try {
+      await handler(context, request);
+    } catch (err) {
+      context.log(err);
+      context.res = errorResponse(err, request);
+    }
+  };
+}
+
 exports.getAllowedOrigins = getAllowedOrigins;
 exports.requestOrigin = requestOrigin;
 exports.createClientError = createClientError;
@@ -134,3 +174,7 @@ exports.jsonResponse = jsonResponse;
 exports.textResponse = textResponse;
 exports.errorResponse = errorResponse;
 exports.publicErrorMessage = publicErrorMessage;
+exports.getRequestParams = getRequestParams;
+exports.maxTextLength = maxTextLength;
+exports.ensureTextLength = ensureTextLength;
+exports.withHttpApi = withHttpApi;
