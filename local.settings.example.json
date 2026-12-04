@@ -1,0 +1,15 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "SPEECH_SERVICE_KEY": "your-azure-speech-key",
+    "SPEECH_SERVICE_REGION": "eastus",
+    "TRANSLATOR_TEXT_SUBSCRIPTION_KEY": "your-azure-translator-key",
+    "TRANSLATOR_TEXT_ENDPOINT": "https://api.cognitive.microsofttranslator.com/"
+  },
+  "Host": {
+    "CORS": "*",
+    "CORSCredentials": false
+  }
+}
