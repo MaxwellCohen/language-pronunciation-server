@@ -4,9 +4,9 @@ const {jsonResponse, errorResponse} = require('../common/http');
 module.exports = async function (context, req) {
   try {
     const data = await translaterate(req.query || {});
-    context.res = jsonResponse(data);
+    context.res = jsonResponse(data, 200, req);
   } catch (e) {
     context.log(e);
-    context.res = errorResponse(e, e.statusCode === 400 ? 400 : 502);
+    context.res = errorResponse(e, req);
   }
 };

@@ -1,38 +1,76 @@
-const {describe, it} = require('node:test');
+const {describe, it, beforeEach, afterEach} = require('node:test');
 const assert = require('node:assert/strict');
 const {
   corsHeaders,
   jsonResponse,
-  errorResponse
+  errorResponse,
+  createClientError,
+  publicErrorMessage
 } = require('../common/http');
 const {pathAt} = require('../common/translate');
 
 describe('http helpers', () => {
-  it('adds CORS headers for browser clients', () => {
-    const headers = corsHeaders({'Content-Type': 'application/json'});
-    assert.equal(headers['Access-Control-Allow-Origin'], '*');
+  const previousAllowedOrigins = process.env.ALLOWED_ORIGINS;
+
+  beforeEach(() => {
+    delete process.env.ALLOWED_ORIGINS;
+  });
+
+  afterEach(() => {
+    if (previousAllowedOrigins === undefined) {
+      delete process.env.ALLOWED_ORIGINS;
+    } else {
+      process.env.ALLOWED_ORIGINS = previousAllowedOrigins;
+    }
+  });
+
+  it('omits CORS headers when ALLOWED_ORIGINS is unset', () => {
+    const req = {headers: {origin: 'https://app.example'}};
+    const headers = corsHeaders(req, {'Content-Type': 'application/json'});
+    assert.equal(headers['Access-Control-Allow-Origin'], undefined);
     assert.equal(headers['Content-Type'], 'application/json');
   });
 
-  it('builds JSON responses with CORS', () => {
-    const res = jsonResponse({ok: true}, 201);
-    assert.equal(res.status, 201);
-    assert.deepEqual(res.body, {ok: true});
-    assert.equal(res.headers['Access-Control-Allow-Origin'], '*');
+  it('echoes only allowlisted origins', () => {
+    process.env.ALLOWED_ORIGINS = 'https://app.example, http://localhost:3000';
+    const allowed = corsHeaders({headers: {origin: 'http://localhost:3000'}});
+    assert.equal(allowed['Access-Control-Allow-Origin'], 'http://localhost:3000');
+    assert.equal(allowed.Vary, 'Origin');
+
+    const denied = corsHeaders({headers: {origin: 'https://evil.example'}});
+    assert.equal(denied['Access-Control-Allow-Origin'], undefined);
   });
 
-  it('maps thrown status codes into error responses', () => {
-    const err = new Error('Missing required query params: text');
-    err.statusCode = 400;
-    const res = errorResponse(err);
+  it('builds JSON responses without wildcard CORS', () => {
+    const res = jsonResponse({ok: true}, 201, {headers: {origin: 'https://app.example'}});
+    assert.equal(res.status, 201);
+    assert.deepEqual(res.body, {ok: true});
+    assert.equal(res.headers['Access-Control-Allow-Origin'], undefined);
+  });
+
+  it('exposes safe client validation errors', () => {
+    const err = createClientError('Missing required query params: text');
+    const res = errorResponse(err, {headers: {}});
     assert.equal(res.status, 400);
     assert.deepEqual(res.body, {error: 'Missing required query params: text'});
   });
 
-  it('defaults unknown failures to 502', () => {
-    const res = errorResponse(new Error('upstream down'));
+  it('hides upstream error details from clients', () => {
+    const err = new Error('Request failed (401): {"error":{"message":"invalid subscription key"}}');
+    err.statusCode = 401;
+    const res = errorResponse(err, {headers: {}});
+    assert.equal(res.status, 401);
+    assert.deepEqual(res.body, {error: 'Upstream request failed'});
+    assert.equal(
+      publicErrorMessage(err, 401),
+      'Upstream request failed'
+    );
+  });
+
+  it('defaults unknown failures to a generic 502', () => {
+    const res = errorResponse(new Error('socket hang up'), {headers: {}});
     assert.equal(res.status, 502);
-    assert.deepEqual(res.body, {error: 'upstream down'});
+    assert.deepEqual(res.body, {error: 'Upstream request failed'});
   });
 });
 

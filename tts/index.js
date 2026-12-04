@@ -1,5 +1,5 @@
 const {tts} = require('../common/TTS');
-const {textResponse, errorResponse, jsonResponse} = require('../common/http');
+const {textResponse, errorResponse, createClientError} = require('../common/http');
 
 module.exports = async function (context, req) {
   try {
@@ -8,16 +8,13 @@ module.exports = async function (context, req) {
     const voice = req.query && req.query.voice;
 
     if (!text || !lang || !voice) {
-      context.res = jsonResponse({
-        error: 'Missing required query params: text, lang, voice'
-      }, 400);
-      return;
+      throw createClientError('Missing required query params: text, lang, voice');
     }
 
     const buffer = await tts(text, lang, voice);
-    context.res = textResponse(`data:audio/wav;base64,${buffer.toString('base64')}`);
+    context.res = textResponse(`data:audio/wav;base64,${buffer.toString('base64')}`, 200, req);
   } catch (e) {
     context.log(e);
-    context.res = errorResponse(e, e.statusCode === 400 ? 400 : 502);
+    context.res = errorResponse(e, req);
   }
 };

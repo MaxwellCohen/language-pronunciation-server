@@ -1,3 +1,59 @@
+function getAllowedOrigins() {
+  return String(process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+}
+
+function requestOrigin(req) {
+  if (!req || !req.headers) {
+    return undefined;
+  }
+  return req.headers.origin || req.headers.Origin;
+}
+
+function corsHeaders(req, extra = {}) {
+  const headers = {...extra};
+  const origin = requestOrigin(req);
+  const allowedOrigins = getAllowedOrigins();
+
+  if (origin && allowedOrigins.includes(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Methods'] = 'GET,POST,OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type,Ocp-Apim-Subscription-Key,Authorization';
+    headers.Vary = 'Origin';
+  }
+
+  return headers;
+}
+
+function createClientError(message, statusCode = 400) {
+  const error = new Error(message);
+  error.statusCode = statusCode;
+  error.expose = true;
+  return error;
+}
+
+function statusFromError(err, fallbackStatus = 502) {
+  if (err && err.statusCode && err.statusCode >= 400 && err.statusCode < 600) {
+    return err.statusCode;
+  }
+  return fallbackStatus;
+}
+
+function publicErrorMessage(err, status) {
+  if (err && err.expose && err.message) {
+    return err.message;
+  }
+  if (status === 400) {
+    return 'Bad request';
+  }
+  if (status === 404) {
+    return 'Not found';
+  }
+  return 'Upstream request failed';
+}
+
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
   const text = await response.text();
@@ -43,19 +99,10 @@ async function requestText(url, options = {}) {
   return text;
 }
 
-function corsHeaders(extra = {}) {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type,Ocp-Apim-Subscription-Key,Authorization',
-    ...extra
-  };
-}
-
-function jsonResponse(body, status = 200, extraHeaders = {}) {
+function jsonResponse(body, status = 200, req, extraHeaders = {}) {
   return {
     status,
-    headers: corsHeaders({
+    headers: corsHeaders(req, {
       'Content-Type': 'application/json',
       ...extraHeaders
     }),
@@ -63,22 +110,22 @@ function jsonResponse(body, status = 200, extraHeaders = {}) {
   };
 }
 
-function textResponse(body, status = 200, extraHeaders = {}) {
+function textResponse(body, status = 200, req, extraHeaders = {}) {
   return {
     status,
-    headers: corsHeaders(extraHeaders),
+    headers: corsHeaders(req, extraHeaders),
     body
   };
 }
 
-function errorResponse(err, fallbackStatus = 502) {
-  const status = err && err.statusCode && err.statusCode >= 400 && err.statusCode < 600
-    ? err.statusCode
-    : fallbackStatus;
-  const message = (err && err.message) || 'Request failed';
-  return jsonResponse({ error: message }, status);
+function errorResponse(err, req, fallbackStatus = 502) {
+  const status = statusFromError(err, fallbackStatus);
+  return jsonResponse({error: publicErrorMessage(err, status)}, status, req);
 }
 
+exports.getAllowedOrigins = getAllowedOrigins;
+exports.requestOrigin = requestOrigin;
+exports.createClientError = createClientError;
 exports.requestJson = requestJson;
 exports.requestBinary = requestBinary;
 exports.requestText = requestText;
@@ -86,3 +133,4 @@ exports.corsHeaders = corsHeaders;
 exports.jsonResponse = jsonResponse;
 exports.textResponse = textResponse;
 exports.errorResponse = errorResponse;
+exports.publicErrorMessage = publicErrorMessage;
