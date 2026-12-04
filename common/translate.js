@@ -1,6 +1,6 @@
 const {v4: uuidv4} = require('uuid');
 const {getTranslateEnvVars} = require('./checkEnvVars');
-const {requestJson} = require('./http');
+const {requestJson, createClientError} = require('./http');
 
 function pathAt(value, path, fallback = null) {
   return path.split('.').reduce((current, key) => {
@@ -34,12 +34,10 @@ function buildUrl(endpoint, path, query) {
 }
 
 async function translaterate({text, language, fromScript, toScript}) {
-  const {endpoint, subscriptionKey} = getTranslateEnvVars();
   if (!text || !language || !fromScript || !toScript) {
-    const error = new Error('Missing required query params: text, language, fromScript, toScript');
-    error.statusCode = 400;
-    throw error;
+    throw createClientError('Missing required query params: text, language, fromScript, toScript');
   }
+  const {endpoint, subscriptionKey} = getTranslateEnvVars();
 
   const data = await requestJson(buildUrl(endpoint, 'transliterate', {
     'api-version': '3.0',
@@ -58,12 +56,10 @@ async function translaterate({text, language, fromScript, toScript}) {
 }
 
 async function translate({text, from, to}) {
-  const {endpoint, subscriptionKey} = getTranslateEnvVars();
   if (!text || !from || !to) {
-    const error = new Error('Missing required query params: text, from, to');
-    error.statusCode = 400;
-    throw error;
+    throw createClientError('Missing required query params: text, from, to');
   }
+  const {endpoint, subscriptionKey} = getTranslateEnvVars();
 
   const data = await requestJson(buildUrl(endpoint, 'translate', {
     'api-version': '3.0',
