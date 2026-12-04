@@ -25,4 +25,4 @@ modules.forEach((relativePath) => {
   require(path.join(root, relativePath));
 });
 
-console.log(`typecheck: loaded ${modules.length} modules`);
+console.log(`smoke: loaded ${modules.length} modules`);

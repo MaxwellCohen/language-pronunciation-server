@@ -7,12 +7,11 @@
   },
   "scripts": {
     "start": "func start",
-    "build": "npm run typecheck",
+    "build": "npm run smoke",
     "lint": "eslint common test scripts languageSuportData languagesSupported token translate translaterate tts ttsVoices --ext .js",
     "test": "node --test test/**/*.test.js",
-    "typecheck": "node scripts/typecheck.js"
+    "smoke": "node scripts/smoke.js"
   },
-
   "dependencies": {
     "uuid": "^11.1.0",
     "xmlbuilder": "^15.1.1"
